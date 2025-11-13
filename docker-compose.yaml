@@ -1,0 +1,68 @@
+version: '3.8'
+
+services:
+  # Base de datos PostgreSQL
+  db:
+    image: postgres:16.2
+    restart: always
+    ports:
+      - '5432:5432'
+    environment:
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+      POSTGRES_DB: ${DB_NAME}
+      POSTGRES_USER: ${DB_USER}
+    container_name: VotacionesDB
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    networks:
+      - votaciones-network
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USER}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # Backend NestJS
+  backend:
+    build:
+      context: ./Votaciones_Backend
+      dockerfile: Dockerfile
+    container_name: VotacionesBackend
+    restart: always
+    ports:
+      - '4200:4200'
+    environment:
+      NODE_ENV: production
+      DB_HOST: db
+      DB_PORT: 5432
+      DB_USERNAME: ${DB_USER}
+      DB_PASSWORD: ${DB_PASSWORD}
+      DB_NAME: ${DB_NAME}
+      JWT_SECRET: ${JWT_SECRET}
+    depends_on:
+      db:
+        condition: service_healthy
+    networks:
+      - votaciones-network
+
+  # Frontend React + Vite
+  frontend:
+    build:
+      context: ./Votaciones-Frontend
+      dockerfile: Dockerfile
+    container_name: VotacionesFrontend
+    restart: always
+    ports:
+      - '3420:80'
+    depends_on:
+      - backend
+    networks:
+      - votaciones-network
+
+networks:
+  votaciones-network:
+    driver: bridge
+
+volumes:
+  postgres_data:
+    driver: local
